@@ -2,7 +2,7 @@
 import logfire
 
 from app.agents.state import AgentState
-from app.gateway.client import get_langchain_llm
+from app.gateway.client import get_langchain_llm, get_cache_info
 
 
 # LiteLLM-backed LLM for response generation
@@ -11,8 +11,8 @@ llm = get_langchain_llm(feature="responder")
 
 def generate_node(state: AgentState):
     """
-    Synthesizes a response using both Documentation Context
-    and Conversation History.
+    Synthesizes a response using documentation context
+    and conversation history, while tracking cache status.
     """
 
     query = state["current_query"]
@@ -87,22 +87,35 @@ def generate_node(state: AgentState):
 
             response = llm.invoke(prompt)
 
+            logfire.info(
+                "LLM RESPONSE METADATA",
+                metadata=response.response_metadata
+            )
+
             content = response.content
+            cache_info = get_cache_info(response)
 
             logfire.info(
-                "Response successfully generated through LiteLLM."
+                "Responder cache status",
+                cache_status=cache_info["status"],
+                cache_key=cache_info["cache_key"]
             )
 
             return {
                 "final_answer": content,
                 "status": "Response generated.",
+
                 "plan": state["plan"],
+
                 "messages": [
                     {
                         "role": "assistant",
                         "content": content
                     }
-                ]
+                ],
+
+                "responder_cache_status": cache_info["status"],
+                "responder_cache_key": cache_info["cache_key"]
             }
 
         except Exception as e:

@@ -1,10 +1,11 @@
+
 # ============================================================
-# CRITICAL: logfire MUST be configured before ALL other imports
-# so that spans from all modules are captured from the start.
+# Configure Logfire before importing application modules
 # ============================================================
+
 import logfire
 import logging
-# Keep application logs, suppress verbose framework logs
+
 logging.basicConfig(level=logging.WARNING)
 
 logging.getLogger("nemoguardrails").setLevel(logging.WARNING)
@@ -14,18 +15,18 @@ logging.getLogger("numexpr").setLevel(logging.WARNING)
 
 import os
 import traceback
+
 from dotenv import load_dotenv
 
 load_dotenv()
 logfire.configure(token=os.getenv("LOGFIRE_TOKEN"))
 
-# Now safe to import app modules - logfire is already active
 from fastapi import FastAPI, Response
-from app.agents.graph import rag_agent
-from app.guardrails.rails import initialize_rails, guard
-
 from pydantic import BaseModel
 from typing import Optional
+
+from app.agents.graph import rag_agent
+from app.guardrails.rails import initialize_rails, guard
 
 
 # Initialize FastAPI
@@ -36,11 +37,12 @@ app = FastAPI(title="Enterprise Agentic RAG API")
 def startup_event():
     initialize_rails()
 
+
 class QueryRequest(BaseModel):
     q: str
     thread_id: Optional[str] = "default_user"
-    
-    
+
+
 @app.get("/")
 def home():
     return {"message": "Enterprise LangGraph RAG API is live."}
@@ -56,13 +58,15 @@ def get_graph_image():
         return Response(content=png_bytes, media_type="image/png")
     except Exception as e:
         return {"error": f"Could not generate graph image: {e}"}
-    
-    
+
+
 @app.post("/query")
 def query(request: QueryRequest):
     """
-    Executes the LangGraph RAG flow with memory using a POST request.
+    Executes the LangGraph RAG flow and returns
+    individual planner and responder cache information.
     """
+
     q = request.q
     thread_id = request.thread_id
 
@@ -71,45 +75,87 @@ def query(request: QueryRequest):
         "current_query": q,
         "documents": [],
         "plan": ["Start"],
-        "status": "Initializing Graph..."
-    }
-    
-    # Configuration for Memory (Thread ID)
-    config = {"configurable": {"thread_id": thread_id}}
-    
-    try:
-        # Gate 1: NeMo Guardrails — blocks off-topic, jailbreaks, and handles dialog
-        guard_result = guard(q)
+        "status": "Initializing Graph...",
 
-        print("Guard result:", repr(guard_result))
-        print("Guard result type:", type(guard_result))
+        # Cache monitoring defaults
+        "planner_cache_status": "UNKNOWN",
+        "planner_cache_key": None,
+        "responder_cache_status": "UNKNOWN",
+        "responder_cache_key": None,
+    }
+
+    config = {"configurable": {"thread_id": thread_id}}
+
+    try:
+        # Gate 1: NeMo Guardrails
+        guard_result = guard(q)
 
         if guard_result is None:
             raise ValueError("guard() returned None instead of a tuple")
 
         rail_fired, rail_response = guard_result
+
         if rail_fired:
-            logfire.info(f"🛡️ Request blocked by guardrails | thread={thread_id}")
+            logfire.info(
+                f"Request blocked by guardrails | thread={thread_id}"
+            )
+
             return {
                 "question": q,
                 "answer": rail_response,
-                "thought_process": ["Intent: Guardrails Fired", "Retrieval: Skipped"],
+                "thought_process": [
+                    "Intent: Guardrails Fired",
+                    "Retrieval: Skipped"
+                ],
                 "status": "Blocked by guardrails.",
-                "sources": []
+                "sources": [],
+
+                "cache": {
+                    "planner": {
+                        "status": "NOT_RUN",
+                        "cache_key": None
+                    },
+                    "responder": {
+                        "status": "NOT_RUN",
+                        "cache_key": None
+                    }
+                }
             }
 
         # Gate 2: LangGraph RAG pipeline
-        # Run the graph synchronously to preserve Logfire context variables
-        final_output = rag_agent.invoke(initial_state, config=config)
-        
+        final_output = rag_agent.invoke(
+            initial_state,
+            config=config
+        )
+
         return {
             "question": q,
             "answer": final_output.get("final_answer"),
             "thought_process": final_output.get("plan"),
             "status": final_output.get("status"),
-            "sources": final_output.get("documents", [])
+            "sources": final_output.get("documents", []),
+
+            # Individual LLM cache results
+            "cache": {
+                "planner": {
+                    "status": final_output.get(
+                        "planner_cache_status", "UNKNOWN"
+                    ),
+                    "cache_key": final_output.get(
+                        "planner_cache_key"
+                    )
+                },
+                "responder": {
+                    "status": final_output.get(
+                        "responder_cache_status", "UNKNOWN"
+                    ),
+                    "cache_key": final_output.get(
+                        "responder_cache_key"
+                    )
+                }
+            }
         }
-    
+
     except Exception as e:
         traceback.print_exc()
         logfire.exception("Backend execution failed")
@@ -119,5 +165,16 @@ def query(request: QueryRequest):
             "answer": "Internal server error.",
             "thought_process": ["Error encountered during execution."],
             "status": "error",
-            "sources": []
+            "sources": [],
+
+            "cache": {
+                "planner": {
+                    "status": "UNKNOWN",
+                    "cache_key": None
+                },
+                "responder": {
+                    "status": "UNKNOWN",
+                    "cache_key": None
+                }
+            }
         }

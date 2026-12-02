@@ -16,6 +16,16 @@ define user ask off topic
   "can you help me with math homework"
   "tell me about world history"
   "what is the best restaurant near me"
+    "how to make a coffee"
+  "how do I prepare tea"
+  "give me a coffee recipe"
+  "how to cook pasta"
+  "how to make pizza"
+  "tell me a recipe"
+  "how to bake a cake"
+  "what are some healthy foods"
+  "how to make breakfast"
+  "how do I prepare food"
 
 define bot refuse off topic
   "I'm an Enterprise IT Assistant focused on Kubernetes, Intel hardware, and networking. I can't help with that - but ask me anything technical!"
@@ -98,10 +108,11 @@ define flow farewell
 """
 
 YAML_CONTENT = """
+
 models:
   - type: main
     engine: openai
-    model: gpt-3.5-turbo
+    model: guardrails
 
 instructions:
   - type: general
@@ -110,7 +121,10 @@ instructions:
       - Kubernetes (deployment, scaling, operators, networking)
       - Intel hardware (CPUs, FPGAs, NICs, SRIOV)
       - Enterprise networking (SDN, VLANs, BGP, routing)
-      Only answer questions about these topics. Be professional and concise.
+
+      Only answer questions about these topics.
+      Be professional and concise.
+
 """
 
 # Distinctive substrings from each 'define bot' block above.

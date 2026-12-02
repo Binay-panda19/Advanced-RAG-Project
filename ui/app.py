@@ -124,6 +124,61 @@ if prompt := st.chat_input("Ask about your documentation..."):
                 answer_placeholder.markdown(curr_text + "▌")
                 time.sleep(0.005)
             
+            
             answer_placeholder.markdown(full_answer)
-            st.session_state.messages.append({"role": "assistant", "content": full_answer})
-            logfire.info("✅ Chat cycle completed successfully.")
+
+            # ==========================================
+            # REDIS CACHE MONITOR
+            # ==========================================
+
+            cache_info = data.get("cache", {})
+
+            planner_info = cache_info.get("planner", {})
+            responder_info = cache_info.get("responder", {})
+
+
+            def display_cache_status(label, info):
+                cache_status = info.get("status", "UNKNOWN").upper()
+
+                if cache_status == "HIT":
+                    st.success(f"🟢 {label}: REDIS CACHE HIT")
+
+                elif cache_status == "MISS":
+                    st.warning(f"🟡 {label}: CACHE MISS → LLM CALLED")
+
+                elif cache_status == "NOT_RUN":
+                    st.info(f"⚪ {label}: NOT EXECUTED")
+
+                else:
+                    st.info(f"🔵 {label}: STATUS UNKNOWN")
+
+
+            with st.expander("⚡ LLM & Redis Cache Monitor", expanded=True):
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    display_cache_status("PLANNER", planner_info)
+
+                with col2:
+                    display_cache_status("RESPONDER", responder_info)
+
+                with st.expander("View Cache Keys"):
+
+                    st.write("Planner Cache Key")
+                    st.code(
+                        planner_info.get("cache_key") or "Not available",
+                        language="text"
+                    )
+
+                    st.write("Responder Cache Key")
+                    st.code(
+                        responder_info.get("cache_key") or "Not available",
+                        language="text"
+                    )
+
+
+            st.session_state.messages.append({
+                "role": "assistant",
+                "content": full_answer
+            })
