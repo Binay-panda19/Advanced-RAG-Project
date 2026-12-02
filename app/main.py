@@ -3,7 +3,17 @@
 # so that spans from all modules are captured from the start.
 # ============================================================
 import logfire
+import logging
+# Keep application logs, suppress verbose framework logs
+logging.basicConfig(level=logging.WARNING)
+
+logging.getLogger("nemoguardrails").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
+logging.getLogger("numexpr").setLevel(logging.WARNING)
+
 import os
+import traceback
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -12,7 +22,7 @@ logfire.configure(token=os.getenv("LOGFIRE_TOKEN"))
 # Now safe to import app modules - logfire is already active
 from fastapi import FastAPI, Response
 from app.agents.graph import rag_agent
-# from app.guardrails import initialize_rails, guard
+from app.guardrails.rails import initialize_rails, guard
 
 from pydantic import BaseModel
 from typing import Optional
@@ -22,9 +32,9 @@ from typing import Optional
 app = FastAPI(title="Enterprise Agentic RAG API")
 
 
-# @app.lifespan("startup")
-# def startup_event():
-#     initialize_rails()
+@app.on_event("startup")
+def startup_event():
+    initialize_rails()
 
 class QueryRequest(BaseModel):
     q: str
@@ -69,16 +79,24 @@ def query(request: QueryRequest):
     
     try:
         # Gate 1: NeMo Guardrails — blocks off-topic, jailbreaks, and handles dialog
-        # rail_fired, rail_response = guard(q)
-        # if rail_fired:
-        #     logfire.info(f"🛡️ Request blocked by guardrails | thread={thread_id}")
-        #     return {
-        #         "question": q,
-        #         "answer": rail_response,
-        #         "thought_process": ["Intent: Guardrails Fired", "Retrieval: Skipped"],
-        #         "status": "Blocked by guardrails.",
-        #         "sources": []
-        #     }
+        guard_result = guard(q)
+
+        print("Guard result:", repr(guard_result))
+        print("Guard result type:", type(guard_result))
+
+        if guard_result is None:
+            raise ValueError("guard() returned None instead of a tuple")
+
+        rail_fired, rail_response = guard_result
+        if rail_fired:
+            logfire.info(f"🛡️ Request blocked by guardrails | thread={thread_id}")
+            return {
+                "question": q,
+                "answer": rail_response,
+                "thought_process": ["Intent: Guardrails Fired", "Retrieval: Skipped"],
+                "status": "Blocked by guardrails.",
+                "sources": []
+            }
 
         # Gate 2: LangGraph RAG pipeline
         # Run the graph synchronously to preserve Logfire context variables
@@ -91,11 +109,14 @@ def query(request: QueryRequest):
             "status": final_output.get("status"),
             "sources": final_output.get("documents", [])
         }
+    
     except Exception as e:
-        logfire.error(f"❌ Backend Execution Failed: {e}")
+        traceback.print_exc()
+        logfire.exception("Backend execution failed")
+
         return {
             "question": q,
-            "answer": "I apologize, but I encountered an internal error while processing your request. Please try again later.",
+            "answer": "Internal server error.",
             "thought_process": ["Error encountered during execution."],
             "status": "error",
             "sources": []

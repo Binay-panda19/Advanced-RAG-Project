@@ -1,8 +1,8 @@
 from app.agents.state import AgentState
-from app.gateway import get_langchain_llm
+from app.gateway.client import get_langchain_llm
 import logfire
 
-# Portkey-backed LLM: fallback + cache + retry — same .invoke() interface as ChatGroq
+# LiteLLM-backed LLM for planning and query classification
 llm = get_langchain_llm(feature="planner")
 
 def planner_node(state: AgentState):
