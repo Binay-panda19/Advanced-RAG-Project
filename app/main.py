@@ -5,6 +5,7 @@
 
 import logfire
 import logging
+from app.analytics import record_cache_analytics, get_cache_records
 
 logging.basicConfig(level=logging.WARNING)
 
@@ -128,34 +129,31 @@ def query(request: QueryRequest):
             config=config
         )
 
+        cache_info = {
+            "planner": {
+                "status": final_output.get("planner_cache_status", "UNKNOWN"),
+                "cache_key": final_output.get("planner_cache_key")
+            },
+            "responder": {
+                "status": final_output.get("responder_cache_status", "UNKNOWN"),
+                "cache_key": final_output.get("responder_cache_key")
+            }
+        }
+
+        record_cache_analytics(
+            cache_info["planner"]["status"],
+            cache_info["responder"]["status"]
+        )
+
         return {
             "question": q,
             "answer": final_output.get("final_answer"),
             "thought_process": final_output.get("plan"),
             "status": final_output.get("status"),
             "sources": final_output.get("documents", []),
-
-            # Individual LLM cache results
-            "cache": {
-                "planner": {
-                    "status": final_output.get(
-                        "planner_cache_status", "UNKNOWN"
-                    ),
-                    "cache_key": final_output.get(
-                        "planner_cache_key"
-                    )
-                },
-                "responder": {
-                    "status": final_output.get(
-                        "responder_cache_status", "UNKNOWN"
-                    ),
-                    "cache_key": final_output.get(
-                        "responder_cache_key"
-                    )
-                }
-            }
+            "cache": cache_info
         }
-
+    
     except Exception as e:
         traceback.print_exc()
         logfire.exception("Backend execution failed")
@@ -178,3 +176,54 @@ def query(request: QueryRequest):
                 }
             }
         }
+
+@app.get("/analyze")
+def analyze_cache():
+    """
+    Returns historical Redis cache analytics.
+    """
+
+    records = get_cache_records()
+
+    planner_hits = sum(
+        1 for r in records if r["planner_status"] == "HIT"
+    )
+    planner_misses = sum(
+        1 for r in records if r["planner_status"] == "MISS"
+    )
+
+    responder_hits = sum(
+        1 for r in records if r["responder_status"] == "HIT"
+    )
+    responder_misses = sum(
+        1 for r in records if r["responder_status"] == "MISS"
+    )
+
+    total_hits = planner_hits + responder_hits
+    total_misses = planner_misses + responder_misses
+    total_calls = total_hits + total_misses
+
+    hit_rate = (
+        (total_hits / total_calls) * 100
+        if total_calls else 0
+    )
+
+    return {
+        "summary": {
+            "total_requests": len(records),
+            "total_cacheable_calls": total_calls,
+            "total_hits": total_hits,
+            "total_misses": total_misses,
+            "hit_rate": round(hit_rate, 2),
+            "estimated_llm_calls_avoided": total_hits
+        },
+        "planner": {
+            "hits": planner_hits,
+            "misses": planner_misses
+        },
+        "responder": {
+            "hits": responder_hits,
+            "misses": responder_misses
+        },
+        "history": records
+    }
