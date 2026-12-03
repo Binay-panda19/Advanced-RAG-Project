@@ -60,3 +60,5 @@ tenvv
 DATA/
 
 processed_data/
+
+cache_analytics.db

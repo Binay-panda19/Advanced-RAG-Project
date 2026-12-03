@@ -5,7 +5,10 @@ import streamlit as st
 import logfire
 from dotenv import load_dotenv
 
+
+# ============================================================
 # ENVIRONMENT CONFIGURATION
+# ============================================================
 
 env_path = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "..", ".env")
@@ -13,7 +16,10 @@ env_path = os.path.abspath(
 
 load_dotenv(dotenv_path=env_path)
 
+
+# ============================================================
 # PAGE CONFIGURATION
+# ============================================================
 
 st.set_page_config(
     page_title="Enterprise Agentic RAG",
@@ -22,7 +28,9 @@ st.set_page_config(
 )
 
 
+# ============================================================
 # LOGFIRE INITIALIZATION
+# ============================================================
 
 try:
     token = os.getenv("LOGFIRE_TOKEN")
@@ -39,7 +47,9 @@ except Exception as e:
     LOGFIRE_STATUS = f"Standby (Error: {e})"
 
 
+# ============================================================
 # SESSION MANAGEMENT
+# ============================================================
 
 if "session_id" not in st.session_state:
     st.session_state.session_id = str(uuid.uuid4())
@@ -52,7 +62,9 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 
 
+# ============================================================
 # PAGE NAVIGATION
+# ============================================================
 
 chat_page = st.Page(
     "pages/chat.py",
@@ -67,16 +79,27 @@ analytics_page = st.Page(
     icon="📊"
 )
 
+evals_page = st.Page(
+    "pages/evals.py",
+    title="Eval Suite",
+    icon="🧪"
+)
+
 pg = st.navigation(
-    [chat_page, analytics_page],
+    [
+        chat_page,
+        analytics_page,
+        evals_page
+    ],
     position="sidebar"
 )
 
 
+# ============================================================
 # AGENT OS SIDEBAR
+# ============================================================
 
 with st.sidebar:
-
 
     st.title("🧠 Agent OS")
 
@@ -107,6 +130,9 @@ with st.sidebar:
 
         st.rerun()
 
-# Run the Page
+
+# ============================================================
+# RUN SELECTED PAGE
+# ============================================================
 
 pg.run()
