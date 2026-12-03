@@ -91,7 +91,7 @@ try:
 
         st.dataframe(
             df.sort_values("timestamp", ascending=False),
-            use_container_width=True,
+            width=True,
             hide_index=True
         )
     else:
