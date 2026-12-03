@@ -1,12 +1,12 @@
 # Enterprise Agentic RAG (Scalable Pipeline)
 
-A production-grade, enterprise-level RAG system built with **LangGraph**, **Portkey LLM Gateway**, and **Gemini Embeddings**. The system distinguishes between technical "True Data" and random "Noisy Data" using semantic re-ranking, history-aware planning, and NeMo Guardrails for input/output safety.
+A production-grade, enterprise-level RAG system built with **LangGraph**, **LiteLLM Gateway**, and **Gemini Embeddings**. The system distinguishes between technical "True Data" and random "Noisy Data" using semantic re-ranking, history-aware planning, and NeMo Guardrails for input/output safety.
 
 ## Key Features
 
 - **Agentic Intelligence**: LangGraph for cyclic reasoning, multi-step planning, and conversation memory.
 - **Guardrails**: NeMo Guardrails gate blocks off-topic, jailbreak, and injection inputs before any retrieval.
-- **LLM Gateway**: Portkey routes all LLM calls with automatic fallback between primary and backup Groq keys.
+- **LLM Gateway**: LiteLLM routes all LLM calls with automatic fallback between primary and backup Groq keys.
 - **Enterprise Search**: Qdrant Cloud for high-performance vector search + FlashRank for local semantic reranking.
 - **Gemini Embeddings**: Google `gemini-embedding-2-preview` (3072-dim) via `langchain-google-genai`.
 - **Local Document Parsing**: PDF, HTML, TXT, DOCX, PPTX parsed entirely on-device — no external OCR service.
@@ -40,7 +40,7 @@ graph TD
 ├── app/
 │   ├── agents/
 │   │   └── nodes/       # Planner, Retriever, Responder LangGraph nodes
-│   ├── gateway/         # Portkey LLM gateway — primary + fallback Groq routing
+│   ├── gateway/         # LiteLLM LLM gateway — primary + fallback Groq routing
 │   ├── guardrails/      # NeMo Guardrails input/output filtering
 │   ├── ingestion/
 │   │   ├── chunking/    # Paragraph-based text splitter (1500 char max)
@@ -61,17 +61,17 @@ graph TD
 
 ## Tech Stack
 
-| Layer | Technology |
-|-------|-----------|
-| Orchestration | LangChain + LangGraph |
-| LLMs | Groq (Llama 3.3 70B) via **Portkey** gateway |
-| Guardrails | NeMo Guardrails |
-| Vector DB | Qdrant Cloud |
-| Reranking | FlashRank (local, zero-latency) |
-| Embeddings | Gemini `gemini-embedding-2-preview` (3072-dim) |
-| Document Parsing | pypdf + pdfplumber (local, no OCR service) |
-| Observability | Pydantic Logfire + LangSmith |
-| Evaluation | RAGAS + custom Tool Correctness (Jaccard) |
+| Layer            | Technology                                     |
+| ---------------- | ---------------------------------------------- |
+| Orchestration    | LangChain + LangGraph                          |
+| LLMs             | Groq (Llama 3.3 70B) via **LiteLLM** gateway   |
+| Guardrails       | NeMo Guardrails                                |
+| Vector DB        | Qdrant Cloud                                   |
+| Reranking        | FlashRank (local, zero-latency)                |
+| Embeddings       | Gemini `gemini-embedding-2-preview` (3072-dim) |
+| Document Parsing | pypdf + pdfplumber (local, no OCR service)     |
+| Observability    | Pydantic Logfire + LangSmith                   |
+| Evaluation       | RAGAS + custom Tool Correctness (Jaccard)      |
 
 ---
 
@@ -94,8 +94,8 @@ Create a `.env` file with the following keys:
 GROQ_API_KEY = ""
 GROQ_FALLBACK_API_KEY = ""          # second Groq key, or same as primary
 
-# Portkey LLM Gateway
-PORTKEY_API_KEY = ""
+# LiteLLM LLM Gateway
+LiteLLM_API_KEY = ""
 
 # Qdrant Vector DB
 QDRANT_API_KEY = ""
@@ -147,6 +147,4 @@ streamlit run ui/app.py
 streamlit run evals/app.py
 ```
 
-
-
-*Built for High-Scale Enterprise Document Intelligence.*
+_Built for High-Scale Enterprise Document Intelligence._
