@@ -1,31 +1,35 @@
-FROM python:3.11-slim-bookworm
+FROM python:3.13-slim-bookworm
 
-# Pull uv binary from the official image — no pip install needed.
+# Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Patch OS-level CVEs, then install system deps required by torch and native packages.
+# OS-level dependencies
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    gcc g++ libgomp1 \
+    gcc \
+    g++ \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Layer: install dependencies only (cached until pyproject.toml changes).
-# tomllib (stdlib in 3.11+) extracts [project.dependencies] so we can
-# install deps without copying source — preserves cache on code-only changes.
-# uv prefers binary wheels by default (no --prefer-binary flag needed).
-COPY pyproject.toml .
-RUN python3 -c "import tomllib,subprocess; deps=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; subprocess.run(['uv','pip','install','--system','--no-cache']+deps,check=True)"
+# Use the virtual environment created by uv
+ENV PATH="/app/.venv/bin:$PATH"
 
-# Layer: copy source — only invalidates on code changes, not dep changes.
-COPY app/ ./app/
-COPY ui/ ./ui/
+# Copy dependency definitions first for Docker layer caching
+COPY pyproject.toml uv.lock ./
 
-# Expose the port documented in the task definitions and health checks.
-EXPOSE 8080
+# Install exactly the locked dependencies
+RUN uv sync --locked --no-dev --no-install-project
 
-# Run as a non-root user for production hardening.
-RUN useradd -m appuser && chown -R appuser /app
+# Create a non-root application user
+RUN useradd -m appuser && chown appuser:appuser /app
+
+# Copy application source
+COPY --chown=appuser:appuser app/ ./app/
+COPY --chown=appuser:appuser ui/ ./ui/
+
 USER appuser
+
+EXPOSE 8080
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--timeout-graceful-shutdown", "5"]

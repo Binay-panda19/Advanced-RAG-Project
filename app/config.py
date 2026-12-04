@@ -26,7 +26,7 @@ class Settings:
 
     LITELLM_API_KEY = os.getenv("LITELLM_API_KEY")
     LITELLM_MODEL = os.getenv("LITELLM_MODEL", "rag")
-    LITELLM_MODEL2 = os.getenv("LITELLM_MODEL", "guardrails")
+    LITELLM_MODEL2 = os.getenv("LITELLM_MODEL2", "guardrails")
     
     # --- OBSERVABILITY ---
     LANGSMITH_TRACING = os.getenv("LANGSMITH_TRACING", "true")

@@ -48,3 +48,7 @@ DOCS/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local processed files and analytics database
+processed_data/
+cache_analytics.db
